@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulateur AV — Mehdi Khelil</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --green: #1D9E75;
+    --green-dark: #0F6E56;
+    --green-light: #9FE1CB;
+    --green-pale: #e8f7f2;
+    --gray-bg: #f7f8f9;
+    --gray-border: #e2e6ea;
+    --text: #1a1a2e;
+    --text-soft: #6b7280;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--gray-bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 20px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  .header .label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 8px;
+  }
+
+  .header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .header p {
+    font-size: 14px;
+    color: var(--text-soft);
+    margin-top: 6px;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .container { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: white;
+    border-radius: 14px;
+    padding: 24px;
+    border: 1px solid var(--gray-border);
+  }
+
+  .card.full { grid-column: 1 / -1; }
+
+  .card h2 {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-soft);
+    margin-bottom: 20px;
+  }
+
+  .slider-group {
+    margin-bottom: 18px;
+  }
+
+  .slider-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  .slider-group label span {
+    color: var(--green);
+    font-weight: 600;
+  }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--green);
+    height: 4px;
+    cursor: pointer;
+  }
+
+  .allocation-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .alloc-item {
+    background: var(--green-pale);
+    border-radius: 10px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--green);
+  }
+
+  .alloc-item .name {
+    font-size: 11px;
+    color: var(--text-soft);
+    margin-bottom: 2px;
+  }
+
+  .alloc-item .val {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--green-dark);
+  }
+
+  .alloc-item .pct {
+    font-size: 11px;
+    color: var(--text-soft);
+  }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 640px) {
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .allocation-grid { grid-template-columns: 1fr; }
+  }
+
+  .kpi {
+    background: var(--green-pale);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .kpi .kpi-label {
+    font-size: 11px;
+    color: var(--text-soft);
+    margin-bottom: 4px;
+  }
+
+  .kpi .kpi-val {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--green-dark);
+  }
+
+  .kpi .kpi-sub {
+    font-size: 11px;
+    color: var(--text-soft);
+    margin-top: 2px;
+  }
+
+  .chart-wrapper {
+    position: relative;
+    height: 260px;
+  }
+
+  .livret-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-soft);
+    margin-top: 12px;
+  }
+
+  .livret-dot {
+    width: 14px;
+    height: 3px;
+    background: #cbd5e1;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .gain-badge {
+    display: inline-block;
+    background: var(--green);
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 20px;
+    padding: 6px 16px;
+    margin-top: 14px;
+  }
+
+  .rendement-info {
+    font-size: 12px;
+    color: var(--text-soft);
+    margin-top: 10px;
+    line-height: 1.6;
+  }
+
+  .rendement-info strong {
+    color: var(--green-dark);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="label">Patrimy — Simulation personnalisée</div>
+  <h1>Évolution de votre assurance-vie</h1>
+  <p>Mehdi Khelil · Capital initial : 30 000 €</p>
+</div>
+
+<div class="container">
+
+  <!-- Paramètres -->
+  <div class="card">
+    <h2>Paramètres</h2>
+
+    <div class="slider-group">
+      <label>Horizon de projection <span id="labelAns">20 ans</span></label>
+      <input type="range" id="sliderAns" min="5" max="30" step="1" value="20">
+    </div>
+
+    <div class="slider-group">
+      <label>Versement mensuel <span id="labelVersement">0 €/mois</span></label>
+      <input type="range" id="sliderVersement" min="0" max="1000" step="50" value="0">
+    </div>
+
+    <div class="rendement-info">
+      Rendement blendé estimé : <strong id="rendBlende">7,67 % brut</strong> — soit <strong id="rendNet">6,67 % net</strong> après 1 % de frais de gestion.<br>
+      Comparaison livret : <strong>1,5 % net</strong>
+    </div>
+  </div>
+
+  <!-- Allocation -->
+  <div class="card">
+    <h2>Allocation (30 000 €)</h2>
+    <div class="allocation-grid">
+      <div class="alloc-item">
+        <div class="name">Fonds Euro (boosté)</div>
+        <div class="val">9 000 €</div>
+        <div class="pct">30% · 4,3%</div>
+      </div>
+      <div class="alloc-item">
+        <div class="name">DNCA Alpha Bond B</div>
+        <div class="val">6 000 €</div>
+        <div class="pct">20% · 5,0%</div>
+      </div>
+      <div class="alloc-item">
+        <div class="name">Produit Structuré</div>
+        <div class="val">7 500 €</div>
+        <div class="pct">25% · 9,5%</div>
+      </div>
+      <div class="alloc-item">
+        <div class="name">ETF MSCI World / S&P 500</div>
+        <div class="val">7 500 €</div>
+        <div class="pct">25% · 12,0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPIs + graphique -->
+  <div class="card full">
+    <h2>Projection</h2>
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-label">Capital AV projeté</div>
+        <div class="kpi-val" id="kpiAV">—</div>
+        <div class="kpi-sub">à <span id="kpiAns">20</span> ans</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Capital livret 1,5%</div>
+        <div class="kpi-val" id="kpiLivret">—</div>
+        <div class="kpi-sub">à <span id="kpiAns2">20</span> ans</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Gain supplémentaire</div>
+        <div class="kpi-val" id="kpiGain">—</div>
+        <div class="kpi-sub">vs livret</div>
+      </div>
+    </div>
+    <div class="chart-wrapper">
+      <canvas id="chart"></canvas>
+      <div id="hoverCard" style="opacity:0; transition: opacity 0.15s; position:absolute; top:10px; right:10px; background:white; border:1px solid var(--gray-border); border-radius:10px; padding:12px 16px; min-width:160px; pointer-events:none; box-shadow: 0 2px 12px rgba(0,0,0,0.08);">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-soft); margin-bottom:8px;" id="hoverAnnee">—</div>
+        <div style="display:flex; justify-content:space-between; gap:12px; font-size:12px; margin-bottom:4px;">
+          <span style="color:var(--green-dark); font-weight:600;">AV Generali</span>
+          <span style="font-weight:700; color:var(--green);" id="hoverAV">—</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:12px; font-size:12px; margin-bottom:4px;">
+          <span style="color:var(--text-soft);">Livret</span>
+          <span style="font-weight:600; color:var(--text-soft);" id="hoverLivret">—</span>
+        </div>
+        <div style="border-top:1px solid var(--gray-border); margin-top:6px; padding-top:6px; display:flex; justify-content:space-between; font-size:12px;">
+          <span style="color:var(--text-soft);">Gain</span>
+          <span style="font-weight:700; color:var(--green);" id="hoverGain">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="livret-line">
+      <div class="livret-dot"></div>
+      Livret à 1,5 % net (référence)
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const CAPITAL = 30000;
+  const REND_BRUT = 0.07665;
+  const REND_NET = REND_BRUT - 0.01;
+  const REND_LIVRET = 0.015;
+
+  const sliderAns = document.getElementById('sliderAns');
+  const sliderVersement = document.getElementById('sliderVersement');
+  const labelAns = document.getElementById('labelAns');
+  const labelVersement = document.getElementById('labelVersement');
+
+  let chartInstance = null;
+
+  function fmt(n) {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
+  }
+
+  // Projette chaque poche séparément, versements mensuels sur ETF uniquement
+  function projectPoche(capital, rate, versementMensuel, ans) {
+    const rateM = rate / 12;
+    let val = capital;
+    const arr = [capital];
+    for (let y = 1; y <= ans; y++) {
+      for (let m = 0; m < 12; m++) {
+        val = val * (1 + rateM) + versementMensuel;
+      }
+      arr.push(Math.round(val));
+    }
+    return arr;
+  }
+
+  function project(ans, versement) {
+    const netFE    = 0.043 - 0.01;
+    const netDNCA  = 0.050 - 0.01;
+    const netPS    = 0.095 - 0.01;
+    const netETF   = 0.120 - 0.01;
+    const netLivret = REND_LIVRET;
+
+    const fe   = projectPoche(9000,  netFE,   0,        ans);
+    const dnca = projectPoche(6000,  netDNCA, 0,        ans);
+    const ps   = projectPoche(7500,  netPS,   0,        ans);
+    const etf  = projectPoche(7500,  netETF,  versement, ans);
+    const livret = projectPoche(CAPITAL, netLivret, versement, ans);
+
+    const total = fe.map((v, i) => v + dnca[i] + ps[i] + etf[i]);
+    return { total, livret };
+  }
+
+  function update() {
+    const ans = parseInt(sliderAns.value);
+    const versement = parseInt(sliderVersement.value);
+
+    labelAns.textContent = ans + ' ans';
+    labelVersement.textContent = versement === 0 ? '0 €/mois' : versement + ' €/mois (ETF)';
+
+    const labels = Array.from({ length: ans + 1 }, (_, i) => i === 0 ? 'Aujourd\'hui' : 'An ' + i);
+    const { total: dataAV, livret: dataLivret } = project(ans, versement);
+
+    const finalAV = dataAV[ans];
+    const finalLivret = dataLivret[ans];
+    const gain = finalAV - finalLivret;
+
+    document.getElementById('kpiAV').textContent = fmt(finalAV);
+    document.getElementById('kpiLivret').textContent = fmt(finalLivret);
+    document.getElementById('kpiGain').textContent = '+' + fmt(gain);
+    document.getElementById('kpiAns').textContent = ans;
+    document.getElementById('kpiAns2').textContent = ans;
+
+    if (chartInstance) chartInstance.destroy();
+
+    // Plugin curseur vertical
+    const cursorPlugin = {
+      id: 'cursor',
+      afterDraw(chart) {
+        if (chart._cursorX == null) return;
+        const { ctx, chartArea } = chart;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(chart._cursorX, chartArea.top);
+        ctx.lineTo(chart._cursorX, chartArea.bottom);
+        ctx.strokeStyle = 'rgba(29,158,117,0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
+    chartInstance = new Chart(document.getElementById('chart'), {
+      type: 'line',
+      plugins: [cursorPlugin],
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Assurance-vie Generali',
+            data: dataAV,
+            borderColor: '#1D9E75',
+            backgroundColor: 'rgba(29,158,117,0.08)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6,
+            borderWidth: 2.5,
+          },
+          {
+            label: 'Livret 1,5%',
+            data: dataLivret,
+            borderColor: '#cbd5e1',
+            backgroundColor: 'transparent',
+            fill: false,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            borderWidth: 1.5,
+            borderDash: [6, 4],
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            enabled: false,
+            external(context) {
+              const { chart, tooltip } = context;
+              const card = document.getElementById('hoverCard');
+              if (tooltip.opacity === 0) {
+                card.style.opacity = '0';
+                chart._cursorX = null;
+                chart.draw();
+                return;
+              }
+              const idx = tooltip.dataPoints[0].dataIndex;
+              const av = dataAV[idx];
+              const livret = dataLivret[idx];
+              const annee = idx;
+              const gain = av - livret;
+              chart._cursorX = tooltip.caretX;
+              chart.draw();
+              document.getElementById('hoverAnnee').textContent = annee === 0 ? "Aujourd'hui" : "Année " + annee;
+              document.getElementById('hoverAV').textContent = fmt(av);
+              document.getElementById('hoverLivret').textContent = fmt(livret);
+              document.getElementById('hoverGain').textContent = '+' + fmt(gain);
+              card.style.opacity = '1';
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { font: { size: 11 }, maxTicksLimit: 8, color: '#9ca3af' }
+          },
+          y: {
+            grid: { color: '#f0f0f0' },
+            ticks: { font: { size: 11 }, color: '#9ca3af', callback: v => fmt(v) }
+          }
+        }
+      }
+    });
+  }
+
+  sliderAns.addEventListener('input', update);
+  sliderVersement.addEventListener('input', update);
+  update();
+</script>
+</body>
+</html>
